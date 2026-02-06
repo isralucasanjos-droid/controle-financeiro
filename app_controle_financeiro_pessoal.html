@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Controle Financeiro Pessoal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {font-family: Arial, sans-serif; background:#f4f6f8; margin:0; padding:20px;}
+.container {max-width:900px; margin:auto; background:#fff; padding:20px; border-radius:12px; box-shadow:0 2px 10px rgba(0,0,0,0.1);} 
+h1 {text-align:center;}
+input, select, textarea, button {width:100%; padding:8px; margin:5px 0; border-radius:6px; border:1px solid #ccc;}
+button {background:#4CAF50; color:#fff; border:none; cursor:pointer;}
+button:hover {background:#45a049;}
+.summary {display:flex; justify-content:space-between; margin:20px 0;}
+.card {flex:1; margin:5px; padding:10px; border-radius:8px; text-align:center; background:#f0f0f0;}
+.table-container {overflow-x:auto;}
+table {width:100%; border-collapse:collapse;}
+th, td {border-bottom:1px solid #ddd; padding:8px; text-align:center;}
+.share {margin-top:15px; text-align:center;}
+.share button {margin:5px;}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>💰 Controle Financeiro</h1>
+
+<form id="financeForm">
+<input type="number" id="valor" placeholder="Valor" required>
+<select id="tipo">
+<option value="entrada">Entrada</option>
+<option value="saida">Saída</option>
+</select>
+<input type="text" id="categoria" placeholder="Categoria" required>
+<input type="date" id="data" required>
+<textarea id="descricao" placeholder="Descrição"></textarea>
+<button type="submit">Adicionar</button>
+</form>
+
+<select id="filtroMes"></select>
+
+<div class="summary">
+<div class="card">Saldo Total<br><strong id="saldo">0</strong></div>
+<div class="card">Entradas<br><strong id="entradas">0</strong></div>
+<div class="card">Saídas<br><strong id="saidas">0</strong></div>
+</div>
+
+<div class="table-container">
+<table>
+<thead>
+<tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Valor</th><th>Descrição</th></tr>
+</thead>
+<tbody id="lista"></tbody>
+</table>
+</div>
+
+<div class="share">
+<button onclick="shareApp()">🔗 Copiar Link</button>
+<button onclick="shareWhatsApp()">📲 Enviar no WhatsApp</button>
+<button onclick="exportToExcel()">📊 Exportar para Excel</button>
+</div>
+</div>
+
+<script>
+let registros = JSON.parse(localStorage.getItem('registros')) || [];
+const form = document.getElementById('financeForm');
+const lista = document.getElementById('lista');
+const saldoEl = document.getElementById('saldo');
+const entradasEl = document.getElementById('entradas');
+const saidasEl = document.getElementById('saidas');
+const filtroMes = document.getElementById('filtroMes');
+
+form.addEventListener('submit', e => {
+ e.preventDefault();
+ const registro = {
+ valor: parseFloat(valor.value),
+ tipo: tipo.value,
+ categoria: categoria.value,
+ data: data.value,
+ descricao: descricao.value
+ };
+ registros.push(registro);
+ localStorage.setItem('registros', JSON.stringify(registros));
+ form.reset();
+ atualizar();
+});
+
+function atualizar() {
+ lista.innerHTML = '';
+ let entradas = 0, saidas = 0;
+ const mesSelecionado = filtroMes.value;
+
+ registros.filter(r => !mesSelecionado || r.data.startsWith(mesSelecionado)).forEach(r => {
+ const tr = document.createElement('tr');
+ tr.innerHTML = `<td>${r.data}</td><td>${r.tipo}</td><td>${r.categoria}</td><td>${r.valor.toFixed(2)}</td><td>${r.descricao}</td>`;
+ lista.appendChild(tr);
+ if(r.tipo === 'entrada') entradas += r.valor;
+ else saidas += r.valor;
+ });
+
+ saldoEl.textContent = (entradas - saidas).toFixed(2);
+ entradasEl.textContent = entradas.toFixed(2);
+ saidasEl.textContent = saidas.toFixed(2);
+ atualizarFiltroMes();
+}
+
+function atualizarFiltroMes() {
+ const meses = [...new Set(registros.map(r => r.data.substring(0,7)))];
+ filtroMes.innerHTML = '<option value="">Todos os meses</option>';
+ meses.forEach(m => {
+ const opt = document.createElement('option');
+ opt.value = m;
+ opt.textContent = m;
+ filtroMes.appendChild(opt);
+ });
+}
+
+filtroMes.addEventListener('change', atualizar);
+
+function shareApp() {
+ if (navigator.share) {
+ navigator.share({
+ title: 'Controle Financeiro',
+ url: window.location.href
+ });
+ } else {
+ prompt('Copie o link:', window.location.href);
+ }
+}
+
+function shareWhatsApp() {
+ const url = encodeURIComponent(window.location.href);
+ const text = encodeURIComponent('Use meu Controle Financeiro: ');
+ window.open(`https://wa.me/?text=${text}${url}`, '_blank');
+}
+
+function exportToExcel() {
+ let csv = 'Data,Tipo,Categoria,Valor,Descrição\n';
+ registros.forEach(r => {
+ csv += `${r.data},${r.tipo},${r.categoria},${r.valor},${r.descricao}\n`;
+ });
+
+ const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+ const link = document.createElement('a');
+ link.href = URL.createObjectURL(blob);
+ link.download = 'controle_financeiro.csv';
+ link.click();
+}
+
+// Testes básicos de sanidade
+console.assert(typeof shareApp === 'function', 'shareApp deve existir');
+console.assert(typeof shareWhatsApp === 'function', 'shareWhatsApp deve existir');
+console.assert(typeof exportToExcel === 'function', 'exportToExcel deve existir');
+
+atualizar();
+</script>
+</body>
+</html>
